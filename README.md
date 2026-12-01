@@ -149,7 +149,7 @@ composer install
 composer test          # Pest
 composer phpstan       # level max, 100% type coverage
 composer format        # Pint
-composer rector
+composer rector-fix    # Rector; `composer rector` checks without writing
 php benchmark.php      # the optimizer's headline numbers
 ```
 

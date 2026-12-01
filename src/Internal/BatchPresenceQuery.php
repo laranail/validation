@@ -9,8 +9,8 @@ use Illuminate\Database\Query\Builder;
 
 /**
  * Runs the batched whereIn query for exists/unique presence verification,
- * replaying the rule's where conditions (null, not null, not equal, equal)
- * and the unique-rule ignore clause.
+ * replaying Laravel's scalar where conditions (NULL / NOT_NULL / !value /
+ * literal) and the unique-rule ignore clause.
  *
  * @internal
  */
@@ -20,7 +20,7 @@ final class BatchPresenceQuery
 
     /**
      * @param array<int, mixed> $values
-     * @param array<int, array{column: string, operator: '='|'!='|'NULL'|'NOT_NULL', value: string|null}> $wheres
+     * @param array<int, array{column: string, value: string}> $wheres
      *
      * @return array<int, mixed>
      */
@@ -45,7 +45,7 @@ final class BatchPresenceQuery
 
             $query->whereIn($column, $chunk);
 
-            // Replay the rule's where conditions, as DatabasePresenceVerifier would.
+            // Replay scalar where conditions (matches DatabasePresenceVerifier::addWhere()).
             foreach ($wheres as $where) {
                 self::applyWhere($query, $where);
             }
@@ -61,18 +61,85 @@ final class BatchPresenceQuery
     }
 
     /**
-     * Apply one normalised where condition to the query, with the meaning
-     * DatabasePresenceVerifier gives it.
+     * Encode the `wheres` read off an `Exists`/`Unique` rule into the shape `run()` takes.
      *
-     * @param array{column: string, operator: '='|'!='|'NULL'|'NOT_NULL', value: string|null} $where
+     * Entries this cannot encode are dropped rather than guessed at.
+     *
+     * @param array<mixed, mixed> $wheres
+     *
+     * @return array<int, array{column: string, value: string}>
+     */
+    public static function encodeWheres(array $wheres): array
+    {
+        $encoded = [];
+
+        foreach ($wheres as $where) {
+            if (is_array($where) && isset($where['column']) && is_string($where['column'])
+                && is_string($value = self::encodeWhereValue($where))) {
+                $encoded[] = ['column' => $where['column'], 'value' => $value];
+            }
+        }
+
+        return $encoded;
+    }
+
+    /**
+     * Encode one of Laravel's `wheres` entries into the string `applyWhere()` reads.
+     *
+     * Mirrors `Illuminate\Validation\Rules\DatabaseRule::formatWhereValue()`: the bare
+     * value for `=`, the value prefixed with `!` for `!=`, and the operator itself for
+     * `NULL` and `NOT_NULL`.
+     *
+     * `Exists` and `Unique` carried the comparison inside `value` until Laravel moved it
+     * into its own `operator` key and left `value` null for the two null checks, so both
+     * shapes are read here. An entry neither shape can encode returns null and is dropped
+     * by the caller rather than guessed at.
+     *
+     * @param array<mixed, mixed> $where
+     */
+    private static function encodeWhereValue(array $where): ?string
+    {
+        $value = $where['value'] ?? null;
+        $operator = $where['operator'] ?? null;
+
+        if (is_string($operator)) {
+            return match ($operator) {
+                '='     => is_scalar($value) ? (string) $value : null,
+                '!='    => is_scalar($value) ? '!' . $value : null,
+                default => $operator,
+            };
+        }
+
+        return is_scalar($value) ? (string) $value : null;
+    }
+
+    /**
+     * Apply a single Laravel-style where condition to the query.
+     *
+     * @param array{column: string, value: string} $where
      */
     private static function applyWhere(Builder $query, array $where): void
     {
-        match ($where['operator']) {
-            'NULL'     => $query->whereNull($where['column']),
-            'NOT_NULL' => $query->whereNotNull($where['column']),
-            '!='       => $query->where($where['column'], '!=', $where['value']),
-            '='        => $query->where($where['column'], '=', $where['value']),
-        };
+        $extraValue = $where['value'];
+
+        if ($extraValue === 'NULL') {
+            $query->whereNull($where['column']);
+
+            return;
+        }
+
+        if ($extraValue === 'NOT_NULL') {
+            $query->whereNotNull($where['column']);
+
+            return;
+        }
+
+        if (str_starts_with($extraValue, '!')) {
+            $query->where($where['column'], '!=', mb_substr($extraValue, 1));
+
+            return;
+        }
+
+        $query->where($where['column'], $extraValue);
     }
 }

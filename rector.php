@@ -59,11 +59,6 @@ return RectorConfig::configure()
         PestSetList::PEST_LARAVEL,
     ])
     ->withSkip([
-        // PostIncDecToPreIncDecRector, EncapsedStringsToSprintfRector and
-        // ExplicitBoolCompareRector were skipped here until Rector 2.9 removed
-        // them (deprecated in 2.8, in no set). rector/rector is floored at ^2.9
-        // so no resolvable Rector still ships them. The first was skipped
-        // because it fought Pint over $i++ vs ++$i.
         DateFuncCallToCarbonRector::class,
         NullToStrictStringFuncCallArgRector::class,
         AddArrowFunctionReturnTypeRector::class,

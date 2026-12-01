@@ -17,11 +17,31 @@ Entries below `Unreleased` are written by CI from the GitHub release body — se
 
 ### Fixed
 
-- **A batched `exists` rule with `withoutTrashed()` no longer accepts soft-deleted rows on Laravel 13.43+.**
-  Laravel 13.43 changed how database rules store their where clauses (an explicit operator per clause, a
-  null value for `whereNull()`), and the batch checker kept only clauses with a non-null value, so the
-  soft-delete condition was dropped and a trashed row passed. Both shapes are now read, and a rule with a
-  clause the checker cannot read is validated by Laravel per item instead of being batched.
+- **`composer lint` is a gate again.** `composer rector` was `vendor/bin/rector process` with no
+  `--dry-run`, and `lint` is `['@pint','@phpstan','@rector']`, so running the lint target **rewrote
+  source files** and could still exit 0 — the package believed it was linted and was not. That is
+  the failure the org convention already names: *"`lint` is a gate and must not mutate."* `rector`
+  now dry-runs and the mutating form moves to `rector-fix`, which is the shape every sibling package
+  uses (`pint` / `pint-fix`). CI is unaffected: `rector.yml` calls `vendor/bin/rector process
+  --no-diffs` directly and auto-commits, which is deliberate there. Checked by planting an if/else
+  assignment the code-quality set wants to collapse: `composer rector` exits 1 and leaves the file
+  byte-identical, where before it would have rewritten it.
+
+- **A batched `exists`/`unique` rule applies its extra `where` clauses again.** Laravel moved the
+  comparison in an `Exists`/`Unique` rule's `wheres` entries out of `value` and into a new
+  `operator` key, leaving `value` as `null` for `whereNull()` and `whereNotNull()`. The batch path
+  read the old shape, so on Laravel 13.44 a `whereNull` entry failed its `isset($where['value'])`
+  test and was **dropped**, while a `whereNot` entry kept its value and lost its `!` prefix and so
+  was **inverted** — the condition matched exactly the rows it was written to exclude. In practice
+  `->exists('users', 'email', fn ($rule) => $rule->withoutTrashed())` accepted soft-deleted rows,
+  and `whereNot` accepted only the excluded ones. Nothing in the package changed: the family tracks
+  no lock file, so CI picked the new framework release up on its next resolve and two existing tests
+  went red with no commit. Encoding now lives on `Internal\BatchPresenceQuery`, beside the
+  `applyWhere()` that decodes it, and reads both shapes. `tests/BatchDatabaseValidationTest.php`
+  gains a case for `whereNot` and one for `whereNotNull`, the two operators whose shape changed and
+  which nothing exercised; all four cases were watched failing against the old encoder and passing
+  against the new one.
+
 - **A re-pushed tag no longer leaves its GitHub release unpublished.** Deleting a tag reverts its
   release to a *draft* — it keeps its body and assets and stops being visible — and `gh release edit`
   leaves that flag exactly as it finds it. So an edit after a tag is deleted and re-pushed goes

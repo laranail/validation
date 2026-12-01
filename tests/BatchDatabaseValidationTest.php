@@ -662,6 +662,65 @@ it('withoutTrashed exists rule batches correctly', function (): void {
         ->and($errors)->not->toHaveKey('items.0.email');
 });
 
+it('whereNot on a batched exists rule excludes the value rather than requiring it', function (): void {
+    setupTestDatabase();
+
+    DB::connection('testing')->statement("ALTER TABLE users ADD COLUMN status TEXT DEFAULT 'active'");
+    DB::connection('testing')->table('users')->where('email', 'carol@example.com')->update(['status' => 'archived']);
+
+    $errors = [];
+
+    try {
+        RuleSet::from([
+            'items' => FluentRule::array()->required()->each([
+                'email' => FluentRule::string()->required()
+                    ->exists('testing.users', 'email', fn (mixed $rule) => $rule->whereNot('status', 'archived')),
+            ]),
+        ])->validate([
+            'items' => [
+                ['email' => 'alice@example.com'],   // active
+                ['email' => 'carol@example.com'],   // archived - must fail
+            ],
+        ]);
+    } catch (ValidationException $validationException) {
+        $errors = $validationException->errors();
+    }
+
+    // Asserted in both directions on purpose: encoding `!=` as a plain equality
+    // inverts the condition rather than dropping it, so a one-sided assertion
+    // passes while the rule matches exactly the rows it should exclude.
+    expect($errors)->toHaveKey('items.1.email')
+        ->and($errors)->not->toHaveKey('items.0.email');
+});
+
+it('whereNotNull on a batched exists rule requires the column to be set', function (): void {
+    setupTestDatabase();
+
+    DB::connection('testing')->statement('ALTER TABLE users ADD COLUMN verified_at TIMESTAMP NULL');
+    DB::connection('testing')->table('users')->where('email', 'alice@example.com')->update(['verified_at' => now()]);
+
+    $errors = [];
+
+    try {
+        RuleSet::from([
+            'items' => FluentRule::array()->required()->each([
+                'email' => FluentRule::string()->required()
+                    ->exists('testing.users', 'email', fn (mixed $rule) => $rule->whereNotNull('verified_at')),
+            ]),
+        ])->validate([
+            'items' => [
+                ['email' => 'alice@example.com'],   // verified
+                ['email' => 'carol@example.com'],   // not verified - must fail
+            ],
+        ]);
+    } catch (ValidationException $validationException) {
+        $errors = $validationException->errors();
+    }
+
+    expect($errors)->toHaveKey('items.1.email')
+        ->and($errors)->not->toHaveKey('items.0.email');
+});
+
 it('empty string values are excluded from batch query', function (): void {
     setupTestDatabase();
 
