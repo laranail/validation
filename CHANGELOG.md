@@ -17,6 +17,21 @@ Entries below `Unreleased` are written by CI from the GitHub release body — se
 
 ### Fixed
 
+- **A failing scheduled run now says which test failed.** `laravel-13-dev.yml` reported only
+  `Test outcome: failure`, so issue #43 collected **nineteen** comments between 2026-11-11 and
+  2026-11-30 that named no test. The one that mattered — Laravel moving a database rule's `wheres`
+  comparison, so `withoutTrashed()` stopped excluding soft-deleted rows — was indistinguishable
+  from the eighteen before it, read as upstream churn, and was left until the change reached
+  `prefer-stable` and reddened pull requests. The notice now carries the failing tests and the
+  assertion messages, in the issue body and in the run's job summary. `mutation.yml` had **no**
+  notifier at all despite being the *earliest* detector of that regression — red on 2026-11-23,
+  four days before the 13.x-dev canary — and now upserts one issue per run, not one per matrix leg.
+  Its legs also explain themselves: `pest --mutate` runs the suite before mutating anything, so a
+  single failing test ends a leg with no score line, which is why all eight failed together and no
+  log said why. `tests/ScheduledFailureNoticeTest.php` fails if a scheduled workflow is silent, if a
+  notice carries the outcome without the failure, or if a silence exemption stops pointing at a real
+  scheduled workflow; proven red in each direction.
+
 - **`composer lint` is a gate again.** `composer rector` was `vendor/bin/rector process` with no
   `--dry-run`, and `lint` is `['@pint','@phpstan','@rector']`, so running the lint target **rewrote
   source files** and could still exit 0 — the package believed it was linted and was not. That is

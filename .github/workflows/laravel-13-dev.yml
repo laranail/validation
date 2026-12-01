@@ -92,7 +92,34 @@ jobs:
 
       - name: Execute tests
         id: tests
-        run: vendor/bin/pest --ci
+        shell: bash
+        # pipefail, or tee's exit status hides a failing suite and the step passes.
+        run: |
+          set -o pipefail
+          vendor/bin/pest --ci 2>&1 | tee /tmp/pest.log
+
+      # The notifier used to report only "Test outcome: failure", so nineteen
+      # consecutive comments on the tracking issue never named a test and the
+      # one that mattered read like the eighteen before it. Name the failures.
+      - name: Extract the failing tests
+        if: always() && failure()
+        shell: bash
+        run: |
+          : > /tmp/pest-failures.txt
+          if [ -s /tmp/pest.log ]; then
+            sed $'s/\033\[[0-9;]*m//g' /tmp/pest.log \
+              | grep -E '(^|[[:space:]])(FAILED|⨯)[[:space:]]|Failed asserting|^[[:space:]]*Tests:' \
+              | head -40 > /tmp/pest-failures.txt || true
+          fi
+          if [ ! -s /tmp/pest-failures.txt ]; then
+            echo "(no test output — the install step is the suspect)" > /tmp/pest-failures.txt
+          fi
+          {
+            echo '### Failing tests'
+            echo '```'
+            cat /tmp/pest-failures.txt
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
 
       - name: Look up existing tracking issue
         id: lookup
@@ -114,6 +141,10 @@ jobs:
           - **Commit:** ${{ github.sha }}
           - **Install outcome:** ${{ steps.install.outcome }}
           - **Test outcome:** ${{ steps.tests.outcome }}
+
+          \`\`\`
+          $(cat /tmp/pest-failures.txt)
+          \`\`\`
 
           Failure mode — check the install step first: if \`composer require\` / \`composer update\` failed, the break is in dependency resolution (removed package, changed constraint, abandoned dep). Otherwise inspect the test step for runtime regressions: rule-string parser format, \`Validator::\$customMessages\` shape, \`Rule::in()\` / \`Rule::exists()\` / \`Rule::unique()\` return types.
           EOF

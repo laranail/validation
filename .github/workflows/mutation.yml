@@ -78,8 +78,82 @@ jobs:
       - run: composer update --prefer-dist --no-interaction
 
       - name: Mutate against the covering tests
-        run: >
-          vendor/bin/pest --mutate --covered-only --parallel
-          --path=${{ matrix.path }} --min=60
+        id: mutate
+        shell: bash
+        # `pest --mutate` runs the suite before it mutates anything, so a single
+        # failing test ends the job with no score line at all - which is how this
+        # workflow spent 2026-11-23 to 11-30 red for a reason no log summary named.
+        # pipefail, or tee's exit status hides that.
+        run: |
+          set -o pipefail
+          vendor/bin/pest --mutate --covered-only --parallel \
+            --path=${{ matrix.path }} --min=60 2>&1 | tee /tmp/mutate.log
         env:
           XDEBUG_MODE: coverage
+
+      - name: Say why this leg failed
+        if: always() && failure()
+        shell: bash
+        run: |
+          {
+            echo "### ${{ matrix.path }}"
+            echo '```'
+            sed $'s/\033\[[0-9;]*m//g' /tmp/mutate.log \
+              | grep -E '(^|[[:space:]])(FAILED|⨯)[[:space:]]|Failed asserting|^[[:space:]]*Tests:|Mutation|Score' \
+              | head -30 || echo "(no summary - the suite died before mutation started)"
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+  # This workflow had no notifier at all, and it was the EARLIEST detector of the
+  # 2026-11-23 batch-exists regression - four days before the 13.x-dev canary.
+  # One job for the whole matrix: eight failing legs must not file eight comments.
+  notify:
+    needs: pest-mutate
+    if: always() && failure() && github.event_name == 'schedule'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      - name: Look up existing tracking issue
+        id: lookup
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          issue_number=$(gh issue list --state open --search 'in:title "Mutation run failed"' --json number --jq '.[0].number // empty')
+          echo "issue_number=${issue_number}" >> "$GITHUB_OUTPUT"
+
+      - name: Compose failure body
+        run: |
+          cat > /tmp/mutation-body.md <<'EOF'
+          The weekly mutation run failed.
+
+          EOF
+          {
+            echo "- **Run:** <${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}>"
+            echo "- **Commit:** ${{ github.sha }}"
+            echo
+            echo "Each failing leg writes the tests that failed to its own job summary on that run page."
+            echo
+            echo "Read the summaries before assuming a score shortfall: \`pest --mutate\` runs the"
+            echo "suite first, so one failing test ends the leg with no score at all, and every leg"
+            echo "fails together. A \`Tests: N failed\` line in a summary means the suite is broken on"
+            echo "the default branch, not that mutation coverage slipped."
+          } >> /tmp/mutation-body.md
+
+      - name: Create tracking issue
+        if: steps.lookup.outputs.issue_number == ''
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+        run: gh issue create --title "Mutation run failed" --body-file /tmp/mutation-body.md
+
+      - name: Comment on existing issue
+        if: steps.lookup.outputs.issue_number != ''
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+          ISSUE_NUMBER: ${{ steps.lookup.outputs.issue_number }}
+        run: gh issue comment "$ISSUE_NUMBER" --body-file /tmp/mutation-body.md
