@@ -581,15 +581,7 @@ final class BatchDatabaseChecker
                 $idColumn = is_string($rawIdColumn) ? $rawIdColumn : 'id';
             }
 
-            /** @var array<int, array{column: string, value: string}> $typedWheres */
-            $typedWheres = [];
-
-            foreach ($wheres as $where) {
-                if (is_array($where) && isset($where['column'], $where['value'])
-                    && is_string($where['column']) && is_scalar($where['value'])) {
-                    $typedWheres[] = ['column' => $where['column'], 'value' => (string) $where['value']];
-                }
-            }
+            $typedWheres = BatchPresenceQuery::encodeWheres($wheres);
 
             return [
                 'connection' => $connection,
