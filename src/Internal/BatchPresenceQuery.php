@@ -61,6 +61,59 @@ final class BatchPresenceQuery
     }
 
     /**
+     * Encode the `wheres` read off an `Exists`/`Unique` rule into the shape `run()` takes.
+     *
+     * Entries this cannot encode are dropped rather than guessed at.
+     *
+     * @param array<mixed, mixed> $wheres
+     *
+     * @return array<int, array{column: string, value: string}>
+     */
+    public static function encodeWheres(array $wheres): array
+    {
+        $encoded = [];
+
+        foreach ($wheres as $where) {
+            if (is_array($where) && isset($where['column']) && is_string($where['column'])
+                && is_string($value = self::encodeWhereValue($where))) {
+                $encoded[] = ['column' => $where['column'], 'value' => $value];
+            }
+        }
+
+        return $encoded;
+    }
+
+    /**
+     * Encode one of Laravel's `wheres` entries into the string `applyWhere()` reads.
+     *
+     * Mirrors `Illuminate\Validation\Rules\DatabaseRule::formatWhereValue()`: the bare
+     * value for `=`, the value prefixed with `!` for `!=`, and the operator itself for
+     * `NULL` and `NOT_NULL`.
+     *
+     * `Exists` and `Unique` carried the comparison inside `value` until Laravel moved it
+     * into its own `operator` key and left `value` null for the two null checks, so both
+     * shapes are read here. An entry neither shape can encode returns null and is dropped
+     * by the caller rather than guessed at.
+     *
+     * @param array<mixed, mixed> $where
+     */
+    private static function encodeWhereValue(array $where): ?string
+    {
+        $value = $where['value'] ?? null;
+        $operator = $where['operator'] ?? null;
+
+        if (is_string($operator)) {
+            return match ($operator) {
+                '='     => is_scalar($value) ? (string) $value : null,
+                '!='    => is_scalar($value) ? '!' . $value : null,
+                default => $operator,
+            };
+        }
+
+        return is_scalar($value) ? (string) $value : null;
+    }
+
+    /**
      * Apply a single Laravel-style where condition to the query.
      *
      * @param array{column: string, value: string} $where
