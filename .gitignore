@@ -47,6 +47,7 @@ benchmark-snapshot.json
 .claude/skills/
 .config/boost/
 .github/prompts/
+/.config/boost.local.json
 # <<< boost (managed) <<<
 
 .DS_Store
