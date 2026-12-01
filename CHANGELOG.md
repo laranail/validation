@@ -17,6 +17,21 @@ Entries below `Unreleased` are written by CI from the GitHub release body — se
 
 ### Fixed
 
+- **A batched `exists`/`unique` rule applies its extra `where` clauses again.** Laravel moved the
+  comparison in an `Exists`/`Unique` rule's `wheres` entries out of `value` and into a new
+  `operator` key, leaving `value` as `null` for `whereNull()` and `whereNotNull()`. The batch path
+  read the old shape, so on Laravel 13.44 a `whereNull` entry failed its `isset($where['value'])`
+  test and was **dropped**, while a `whereNot` entry kept its value and lost its `!` prefix and so
+  was **inverted** — the condition matched exactly the rows it was written to exclude. In practice
+  `->exists('users', 'email', fn ($rule) => $rule->withoutTrashed())` accepted soft-deleted rows,
+  and `whereNot` accepted only the excluded ones. Nothing in the package changed: the family tracks
+  no lock file, so CI picked the new framework release up on its next resolve and two existing tests
+  went red with no commit. Encoding now lives on `Internal\BatchPresenceQuery`, beside the
+  `applyWhere()` that decodes it, and reads both shapes. `tests/BatchDatabaseValidationTest.php`
+  gains a case for `whereNot` and one for `whereNotNull`, the two operators whose shape changed and
+  which nothing exercised; all four cases were watched failing against the old encoder and passing
+  against the new one.
+
 - **A re-pushed tag no longer leaves its GitHub release unpublished.** Deleting a tag reverts its
   release to a *draft* — it keeps its body and assets and stops being visible — and `gh release edit`
   leaves that flag exactly as it finds it. So an edit after a tag is deleted and re-pushed goes
