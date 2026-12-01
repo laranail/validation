@@ -17,6 +17,16 @@ Entries below `Unreleased` are written by CI from the GitHub release body — se
 
 ### Fixed
 
+- **`composer lint` is a gate again.** `composer rector` was `vendor/bin/rector process` with no
+  `--dry-run`, and `lint` is `['@pint','@phpstan','@rector']`, so running the lint target **rewrote
+  source files** and could still exit 0 — the package believed it was linted and was not. That is
+  the failure the org convention already names: *"`lint` is a gate and must not mutate."* `rector`
+  now dry-runs and the mutating form moves to `rector-fix`, which is the shape every sibling package
+  uses (`pint` / `pint-fix`). CI is unaffected: `rector.yml` calls `vendor/bin/rector process
+  --no-diffs` directly and auto-commits, which is deliberate there. Checked by planting an if/else
+  assignment the code-quality set wants to collapse: `composer rector` exits 1 and leaves the file
+  byte-identical, where before it would have rewritten it.
+
 - **A batched `exists`/`unique` rule applies its extra `where` clauses again.** Laravel moved the
   comparison in an `Exists`/`Unique` rule's `wheres` entries out of `value` and into a new
   `operator` key, leaving `value` as `null` for `whereNull()` and `whereNotNull()`. The batch path
