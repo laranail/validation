@@ -255,9 +255,9 @@ is the durable record of each decision so nobody re-litigates them one at a time
 - **SMTP deep-check verification** — `laranail/email`'s scope. `Networking\DeliverableEmail`
   answers the narrower MX question here; an SMTP conversation needs sending infrastructure a
   validation library must not own.
-- **zxcvbn strength scoring / password history** — their own packages
-  (`laranail/password-strength`, `laranail/password-history`), bridged into `password()` via
-  guarded macros and listed under `suggest` only.
+- **zxcvbn strength scoring / password history** — their own package
+  (`laranail/password`), bridged into `password()` via guarded macros and listed under
+  `suggest` only.
 - **Disposable-phone lists** — `laranail/phone`'s scope, beside the phone metadata they
   describe.
 - **The framework-free PHP tier** — enekia v1's vanilla validators are not restored. The
