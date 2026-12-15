@@ -138,3 +138,22 @@ function defaultValidatorFor(FormRequest $formRequest, ValidationFactory $factor
 
     return $validator;
 }
+
+/**
+ * Whether this machine resolves public names, for the tests that exercise a real lookup
+ * (`active_url` calls `dns_get_record`). A sandbox or an offline laptop has no resolver and fails
+ * them for a reason that is not the code. On CI (`CI` is set) the answer is always yes, so a
+ * resolver outage there fails the test rather than hiding as a skip.
+ */
+function dnsAvailable(): bool
+{
+    static $available = null;
+
+    if (getenv('CI') !== false && getenv('CI') !== '') {
+        return true;
+    }
+
+    $records = @dns_get_record('example.com', DNS_A);
+
+    return $available ??= is_array($records) && $records !== [];
+}
