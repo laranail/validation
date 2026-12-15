@@ -31,6 +31,8 @@ Entries below `Unreleased` are written by CI from the GitHub release body — se
 
 ### Fixed
 
+- The README sent vulnerability reports to `opensource@simtabi.com`, the community inbox. It now names
+  `security@simtabi.com`, the dedicated disclosure address.
 - **A failing scheduled run now says which test failed.** `laravel-13-dev.yml` reported only
   `Test outcome: failure`, so issue #43 collected **nineteen** comments between 2026-11-11 and
   2026-11-30 that named no test. The one that mattered — Laravel moving a database rule's `wheres`
