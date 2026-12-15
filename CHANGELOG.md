@@ -15,6 +15,14 @@ Entries below `Unreleased` are written by CI from the GitHub release body — se
 
 ## [Unreleased]
 
+### Changed
+
+- The `password()` node's two optional companions are now one package. `laranail/password-tools`
+  and `laranail/password-history` were merged into `laranail/password`, which carries both
+  macros, so `suggest` names that instead of the two retired packages and the documentation links
+  point at the repository that exists. `notReused()` also takes `newAccount: true` now, for a
+  registration form that has no account to check against.
+
 ### Fixed
 
 - **A failing scheduled run now says which test failed.** `laravel-13-dev.yml` reported only
