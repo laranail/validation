@@ -2333,7 +2333,7 @@ it('validates activeUrl shortcut', function (): void {
 
     $v = makeValidator(['site' => 'https://thisdomaindoesnotexist12345.invalid'], ['site' => FluentRule::activeUrl()->required()]);
     expect($v->passes())->toBeFalse();
-});
+})->skip(fn (): bool => ! dnsAvailable(), 'needs a DNS resolver; CI always has one');
 
 it('validates regex shortcut', function (): void {
     $v = makeValidator(['code' => '12345'], ['code' => FluentRule::regex('/^\d+$/')->required()]);

@@ -322,7 +322,7 @@ it('validates string with activeUrl', function (): void {
 
     $v = makeValidator(['site' => 'https://thisdomaindoesnotexist12345.invalid'], ['site' => FluentRule::string()->activeUrl()]);
     expect($v->passes())->toBeFalse();
-});
+})->skip(fn (): bool => ! dnsAvailable(), 'needs a DNS resolver; CI always has one');
 
 it('validates string with uuid', function (): void {
     $v = makeValidator(['id' => '550e8400-e29b-41d4-a716-446655440000'], ['id' => FluentRule::string()->uuid()]);

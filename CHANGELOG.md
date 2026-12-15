@@ -15,6 +15,12 @@ Entries below `Unreleased` are written by CI from the GitHub release body — se
 
 ## [Unreleased]
 
+### Fixed
+
+- The two tests that need a real DNS lookup (`activeUrl` on the string rule and on the fluent shortcut) skip when the
+  machine has no resolver, instead of failing for a reason that is not the code. On CI (`CI` is set) they never skip, so
+  a resolver outage there still fails them.
+
 ## [0.2.0] - 2026-12-15
 
 ### Changed -- `laravel/framework` floor raised to 13.46
