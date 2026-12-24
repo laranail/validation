@@ -150,6 +150,10 @@ trait SelfValidates
 
     public function setValidator(\Illuminate\Contracts\Validation\Validator $validator): static
     {
+        // Laravel always passes its own validator, and the rules below use methods
+        // the contract does not declare.
+        assert($validator instanceof \Illuminate\Validation\Validator);
+
         $this->validator = $validator;
 
         return $this;

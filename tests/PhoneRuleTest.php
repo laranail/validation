@@ -270,8 +270,8 @@ it('does not report unparseable input as a duplicate', function (): void {
     $errors = validator(
         ['phone' => 'call reception'],
         ['phone' => FluentRule::phone()->country('KE')->unique('contacts', 'phone')],
-    )->errors()->get('phone');
+    )->errors();
 
-    expect($errors)->toHaveCount(1)
-        ->and($errors[0])->not->toContain('already been taken');
+    expect($errors->get('phone'))->toHaveCount(1)
+        ->and($errors->first('phone'))->not->toContain('already been taken');
 });
