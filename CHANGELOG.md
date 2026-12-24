@@ -15,6 +15,12 @@ Entries below `Unreleased` are written by CI from the GitHub release body — se
 
 ## [Unreleased]
 
+## [0.2.1] - 2027-01-05
+
+### Changed
+
+- The package's author address is now the community inbox, `opensource@simtabi.com`.
+
 ### Fixed
 
 - The two tests that need a real DNS lookup (`activeUrl` on the string rule and on the fluent shortcut) skip when the
