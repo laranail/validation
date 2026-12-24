@@ -89,7 +89,7 @@
     "require-dev": {
         "driftingly/rector-laravel": "^2.7.1",
         "laranail/phone": "^0.2",
-        "laranail/validation-js": "^0.1",
+        "laranail/validation-js": "^0.2",
         "larastan/larastan": "^3.9.3",
         "laravel/pao": "^1.1",
         "laravel/pint": "^1.30",
