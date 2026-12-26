@@ -15,7 +15,7 @@ Entries below `Unreleased` are written by CI from the GitHub release body — se
 
 ## [Unreleased]
 
-## [0.2.1] - 2027-01-05
+## [0.2.1] - 2026-12-25
 
 ### Changed
 
