@@ -5,12 +5,11 @@ react to it, and `CHANGELOG.md` is written by CI rather than by hand.
 
 ## Versioning
 
-The package is pre-1.0, on the `0.1` line. Consumers constrain on `^0.1`.
+The package is pre-1.0, on the `0.2` line. Consumers constrain on `^0.2`.
 
-While pre-stable, the laranail convention is a **single moving `v0.1.0` tag**: amend the tag onto
-the current commit rather than cutting a new SemVer version for every change. Consumers on
-`^0.1` pick the move up on their next `composer update`. A `branch-alias` of
-`dev-main → 0.1.x-dev` keeps a path or dev checkout satisfying `^0.1` too.
+Each release gets a new tag, and a published tag is never moved, deleted or reused: Packagist
+caches it. A `branch-alias` of `dev-main → 0.2.x-dev` keeps a path or dev checkout satisfying
+`^0.2`.
 
 That changes at 1.0, which is when the public surface is declared stable and ordinary semantic
 versioning starts:
@@ -43,8 +42,8 @@ Then check that anything user-facing that changed is reflected in `docs/`.
 
 ### The tag check is not optional, and it is not only for release day
 
-`composer tag-currency` answers the question the moving-tag convention creates: is the tag a
-consumer on `^0.1` resolves actually pointing at `main`? It checks three things — every tag is
+`composer tag-currency` answers whether the tag a consumer on
+`^0.2` resolves is current. It checks three things — every tag is
 reachable from `main`, the tag on the line `extra.branch-alias` declares live is current, and the
 highest tag overall (what an unconstrained `composer require` installs) is too.
 
